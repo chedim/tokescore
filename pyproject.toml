@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tokescore"
 version = "0.1.0"
-description = "Transparent text-compression scoring with a lexical-fidelity guard"
+description = "Score an AI seat: delivered answer quality against spent tokens"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -19,7 +19,6 @@ classifiers = [
 
 [project.scripts]
 tokescore-bench = "tokescore.bench:main"
-tokescore = "tokescore.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

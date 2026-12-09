@@ -1,6 +1,14 @@
-"""Score text compression while guarding lexical fidelity."""
+"""tokescore scores an AI seat: delivered quality against spent resources."""
 
-from .core import Score, count_tokens, lexical_recall, score
+from .seat import DEFAULT_GATE, SeatScore, count_tokens, gate, quality, score_seat
 
-__all__ = ["Score", "count_tokens", "lexical_recall", "score"]
+__all__ = [
+    "DEFAULT_GATE",
+    "SeatScore",
+    "count_tokens",
+    "gate",
+    "quality",
+    "score_seat",
+]
+
 __version__ = "0.1.0"
