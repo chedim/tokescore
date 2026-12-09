@@ -23,3 +23,5 @@ jobs:
         run: python -m pytest -q
       - name: selftest benchmark
         run: PYTHONPATH=src python -m tokescore.bench scenarios/memory_selftest.json
+      - name: history benchmark, adapter by dotted path
+        run: PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json --adapter tokescore.bench:extractive_adapter

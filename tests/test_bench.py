@@ -3,10 +3,11 @@
 import unittest
 from pathlib import Path
 
-from tokescore.bench import (extractive_adapter, load_scenario, quality,
-                             report, run_scenario)
+from tokescore.bench import (extractive_adapter, load_adapter, load_scenario,
+                             quality, report, run_scenario)
 
 SCENARIO = Path(__file__).resolve().parents[1] / "scenarios" / "memory_selftest.json"
+HISTORY = Path(__file__).resolve().parents[1] / "scenarios" / "tokescore_history.json"
 
 EMPTY = lambda task, context: ""
 
@@ -71,6 +72,49 @@ class ScenarioTests(unittest.TestCase):
         priced = run_scenario(scenario, extractive_adapter, "memory", "memory",
                               quality_gate=1.0, price_in_usd=1.0, price_out_usd=2.0)
         self.assertGreater(priced.cost_usd, 0.0)
+
+
+class HistoryScenarioTests(unittest.TestCase):
+    """The second scenario comes from this project's own history, not invented trivia."""
+
+    def test_history_scenario_loads_with_questions_and_gold(self):
+        scenario = load_scenario(HISTORY)
+        self.assertGreaterEqual(len(scenario["tasks"]), 5)
+        for task in scenario["tasks"]:
+            self.assertTrue(task["question"])
+            self.assertTrue(task["gold"])
+            self.assertIn("memory", task)
+            self.assertEqual(task["baseline"], "")
+
+    def test_memory_answers_history_questions_and_no_memory_does_not(self):
+        scenario = load_scenario(HISTORY)
+        memory = run_scenario(scenario, extractive_adapter, "memory", "memory")
+        baseline = run_scenario(scenario, extractive_adapter, "baseline", "no-memory")
+        self.assertTrue(memory.passed)
+        self.assertEqual(baseline.score, 0.0)
+        self.assertEqual(memory.mean_quality, 1.0)
+
+
+class AdapterLoadingTests(unittest.TestCase):
+    """A runner plugs in by dotted path, so no fork is needed to score one."""
+
+    def test_dotted_path_returns_the_adapter(self):
+        self.assertIs(load_adapter("tokescore.bench:extractive_adapter"), extractive_adapter)
+
+    def test_unknown_adapter_is_a_clear_error(self):
+        with self.assertRaises(ValueError):
+            load_adapter("tokescore.bench:nope")
+        with self.assertRaises(ValueError):
+            load_adapter("no_such_module:adapter")
+
+    def test_cli_runs_with_an_explicit_adapter_path(self):
+        import io, contextlib, tempfile
+        from tokescore.bench import main
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = main([str(HISTORY), "--adapter", "tokescore.bench:extractive_adapter"])
+        self.assertEqual(rc, 0)
+        self.assertIn("tokescore-history", out.getvalue())
 
 
 if __name__ == "__main__":

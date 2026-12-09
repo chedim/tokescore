@@ -44,6 +44,14 @@ class ContinuousIntegrationTests(unittest.TestCase):
         self.assertIn("3.10", text, "pyproject claims >=3.10, so CI must prove it")
         self.assertIn("3.14", text, "the local venv runs 3.14, so CI must prove it")
 
+    def test_workflow_replays_every_shipped_scenario(self):
+        text = workflow_text()
+        for scenario in sorted((ROOT / "scenarios").glob("*.json")):
+            self.assertIn(
+                f"scenarios/{scenario.name}", text,
+                f"CI must re-run {scenario.name}: a scenario nobody re-runs rots",
+            )
+
     def test_workflow_fails_the_build_on_test_failure(self):
         text = workflow_text()
         self.assertNotIn("continue-on-error: true", text)

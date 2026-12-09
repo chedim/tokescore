@@ -54,13 +54,46 @@ tasks, the gate and the arithmetic stay fixed while the runner varies, so two
 runners -- or two memory designs behind the same runner -- are directly
 comparable on the same scenario.
 
+You do not fork to score a runner. Point the CLI at it by dotted path:
+
+```console
+$ PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json \
+    --adapter membrane_tokes:adapter
+```
+
+An unresolvable path is one line on stderr and exit 2, not a traceback:
+
+```console
+$ PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json --adapter nope:x
+tokescore.bench: error: cannot import adapter module 'nope': No module named 'nope'
+```
+
+In-process, the same function is a keyword argument, and `load_adapter` resolves
+the dotted path for you:
+
 ```python
-from tokescore.bench import load_scenario, report
+from tokescore.bench import load_scenario, load_adapter, report
 
 scenario = load_scenario("scenarios/memory_selftest.json")
-rep = report(scenario, adapter=membrane_adapter)
+adapter = load_adapter("membrane_tokes:adapter")
+rep = report(scenario, adapter=adapter)
 rep["memory"]["score"], rep["delta"]  # gated score, and the deltas beside it
 ```
+
+## Scenarios
+
+Two ship with the package, both offline and both re-run by CI:
+
+- `scenarios/memory_selftest.json` -- three tasks proving the harness from end to
+  end: memory answers, no-memory does not, a silent run scores 0.
+- `scenarios/tokescore_history.json` -- six tasks taken from this project's own
+  history (a commit hash, the test count, the Python the venv runs, the gate
+  rule, the project's purpose). Writing them is how a scenario stops being
+  invented trivia and starts being the thing a change has to keep true.
+
+A scenario is data, not code: `name`, `tasks`, and per task `id`, `question`, a
+`gold` any-of list, and the two contexts (`memory`, `baseline`). Add your own and
+point the harness at it; nothing in the code knows about either file.
 
 ## Run a benchmark
 
@@ -83,6 +116,7 @@ gate 1.00 PASS FAIL True
 gated score 100.000 0.000
 ```
 
+`--adapter` names the runner to score (default: the offline stand-in);
 `--price-in` / `--price-out` add a USD column from your runner's token prices;
 `--gate` moves the bar; `--json` emits the whole result including every task
 row.
@@ -91,7 +125,8 @@ row.
 
 `src/tokescore/runner.py` is the scorer (token counting, quality, gate,
 `score_runner`); `src/tokescore/bench.py` is the harness (scenario loading,
-adapter, run/compare/report, CLI). Python 3.10+, no runtime dependencies.
+adapter resolution, run/compare/report, CLI). Python 3.10+, no runtime
+dependencies.
 
 ```sh
 python3 -m pytest -q     # or: python3 -m unittest discover -s tests -v

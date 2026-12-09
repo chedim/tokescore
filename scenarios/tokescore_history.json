@@ -1,0 +1,60 @@
+{
+  "name": "tokescore-history",
+  "note": "Tasks drawn from this project's real history (git log, README, CI), not invented trivia: a runner that remembers the project should answer them, one with no memory should not.",
+  "tasks": [
+    {
+      "id": "h1",
+      "question": "which commit renamed the seat to the runner?",
+      "gold": [
+        "9dcb1ed"
+      ],
+      "memory": "Commit 9dcb1ed renamed the seat to the runner in src/tokescore/runner.py.",
+      "baseline": ""
+    },
+    {
+      "id": "h2",
+      "question": "what can token savings never pay for?",
+      "gold": [
+        "scores zero"
+      ],
+      "memory": "Token savings can never pay for a lost answer: a run that loses the answer scores zero.",
+      "baseline": ""
+    },
+    {
+      "id": "h3",
+      "question": "how many tests does the suite run?",
+      "gold": [
+        "31"
+      ],
+      "memory": "The suite runs 31 tests, and both pytest and unittest run them.",
+      "baseline": ""
+    },
+    {
+      "id": "h4",
+      "question": "which python version runs the tests in the repo venv?",
+      "gold": [
+        "3.14"
+      ],
+      "memory": "The repository venv runs Python 3.14 and the suite is green there.",
+      "baseline": ""
+    },
+    {
+      "id": "h5",
+      "question": "what is tokescore for?",
+      "gold": [
+        "guide development"
+      ],
+      "memory": "Tokescore exists to guide development: run the same scenario before and after a change and see whether it bought recall.",
+      "baseline": ""
+    },
+    {
+      "id": "h6",
+      "question": "what does the default gate demand of a run?",
+      "gold": [
+        "full answer"
+      ],
+      "memory": "The default gate is 1.0, so a run must deliver a full answer to score anything.",
+      "baseline": ""
+    }
+  ]
+}

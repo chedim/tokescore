@@ -8,6 +8,7 @@ is quality behind a gate -- so a cheap run with weak recall scores nothing.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import re
 import sys
@@ -82,6 +83,29 @@ def load_scenario(path) -> dict:
     if not isinstance(data, dict) or "tasks" not in data:
         raise ValueError("scenario must be an object with a tasks list")
     return data
+
+
+def load_adapter(path: str) -> Callable[[dict, str], str]:
+    """Resolve an adapter from a dotted path, so a runner plugs in without a fork.
+
+    path is "module:callable", for example "mytokes:adapter" or
+    "tokescore.bench:extractive_adapter". Anything that fails to resolve is a
+    ValueError with the path in it, so the CLI can print one line and exit.
+    """
+    module_name, sep, attr = (path or "").partition(":")
+    if not sep or not module_name or not attr:
+        raise ValueError(f"adapter must be module:callable, got {path!r}")
+    try:
+        module = importlib.import_module(module_name)
+    except Exception as exc:  # ImportError, but a module may fail on import too
+        raise ValueError(f"cannot import adapter module {module_name!r}: {exc}") from exc
+    try:
+        adapter = getattr(module, attr)
+    except AttributeError as exc:
+        raise ValueError(f"module {module_name!r} has no {attr!r}") from exc
+    if not callable(adapter):
+        raise ValueError(f"{path} is not callable")
+    return adapter
 
 
 def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str = "context",
@@ -207,14 +231,18 @@ def main(argv=None) -> int:
                         help="USD per 1M input tokens, for the cost column")
     parser.add_argument("--price-out", type=float, default=0.0,
                         help="USD per 1M output tokens, for the cost column")
+    parser.add_argument("--adapter", default="tokescore.bench:extractive_adapter",
+                        help="module:callable plugging in the runner (default: the "
+                             "offline extractive stand-in)")
     parser.add_argument("--json", action="store_true", help="print the whole result as JSON")
     args = parser.parse_args(argv)
     try:
         scenario = load_scenario(args.scenario)
+        adapter = load_adapter(args.adapter)
     except (OSError, ValueError) as exc:
         print(f"tokescore.bench: error: {exc}", file=sys.stderr)
         return 2
-    rep = report(scenario, extractive_adapter, args.gate, args.memory_context,
+    rep = report(scenario, adapter, args.gate, args.memory_context,
                  args.baseline_context, args.price_in, args.price_out)
     if args.json:
         print(json.dumps(rep, indent=2, sort_keys=True))
