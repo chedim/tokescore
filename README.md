@@ -7,11 +7,6 @@ output and context carry. A seat that says less and remembers less is cheap and
 worthless; a seat that recalls everything and costs a mint is expensive; only
 the ratio between the two means anything.
 
-There is deliberately no text comparator here. Judging two strings against each
-other -- how much shorter B is than A, how much of A's wording survived in B --
-is not the question. An answer that keeps the wording and loses the point is a
-failure with good compression.
-
 > **Scope:** tokescore does not judge factual truth. It measures whether the
 > seat produced an acceptable answer and what that cost. A wrong but fluent
 > answer scores zero by construction, because quality sits behind a gate.
