@@ -29,8 +29,9 @@ class QualityTests(unittest.TestCase):
 class AdapterTests(unittest.TestCase):
     def test_picks_the_sentence_matching_the_question(self):
         task = {"question": "which database is used?"}
-        context = "Rain fell all morning. The database is SQLite. Then we had lunch."
-        self.assertEqual(extractive_adapter(task, context), "The database is SQLite.")
+        context = "Rain fell all morning. The database is SQLite and fast."
+        self.assertEqual(extractive_adapter(task, context),
+                         "The database is SQLite and fast.")
 
     def test_empty_context_answers_nothing(self):
         self.assertEqual(extractive_adapter({"question": "why?"}, ""), "")

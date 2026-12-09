@@ -84,3 +84,33 @@ python3 -m unittest discover -s tests -v
 The source layout separates deterministic tokenization and scoring
 (`core.py`) from argument parsing and I/O (`cli.py`). The public API is exported
 from `tokescore/__init__.py`.
+
+## Memory benchmark (local, gated)
+
+The second half of tokescore scores a *system*, not a text: it runs repeatable
+memory tasks against a no-memory baseline and reports the components
+separately. Nothing here needs a network, a model or an API key.
+
+```console
+$ PYTHONPATH=src python -m tokescore.bench scenarios/memory_selftest.json
+scenario: tokescore-memory-selftest
+task        memory_q  no_mem_q   delta
+...
+mean quality     1.000     0.000   +1.000
+input tokens        51        16      +35
+output tokens       35         0      +35
+context tokens      35         0      +35
+gate 1.00         PASS      FAIL     True
+gated score      100.000     0.000
+```
+
+A scenario is a JSON file of `tasks`, each with an `id`, a `question`, a
+`gold` list of acceptable answers, and the context the system is given per
+run (`memory` vs `baseline`). The quality of an answer is the share of the
+best gold answer's terms it contains, so an empty answer is 0 and a
+paraphrase that keeps the key terms still counts.
+
+The overall score is the mean quality *behind a gate*: below the gate the
+score is 0, so a cheap run that lost the answer can never outscore a correct
+one. Raw tokens, cost (given prices) and latency are printed beside it and
+never folded into the score.
