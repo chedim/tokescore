@@ -29,7 +29,7 @@ score     = 100 * mean_quality   if  mean_quality >= gate   else 0
 ```
 
 - The **gate** (default `1.0`) is the whole point: below it the score is 0, so
-tim savings can never pay for a lost answer. Empty answers score 0 even when
+token savings can never pay for a lost answer. Empty answers score 0 even when
 they spend nothing.
 - Resources are reported **beside** the score, never folded into it. Trading
   quality for tokens is the failure mode being measured, not a discount.
