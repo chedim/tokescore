@@ -37,9 +37,9 @@ score     = 100 * mean_quality if mean_quality >= gate else 0
   runner against itself across changes, not a verdict on correctness.
 
 ```python
-from tokescore import score_seat
+from tokescore import score_runner
 
-result = score_seat(["sqlite"], "We use SQLite.", input_tokens=20,
+result = score_runner(["sqlite"], "We use SQLite.", input_tokens=20,
                     output_tokens=4, context_tokens=15, price_in_usd=3.0,
                     price_out_usd=15.0)
 print(result.score)      # 100.0
@@ -89,8 +89,8 @@ row.
 
 ## Layout
 
-`src/tokescore/seat.py` is the scorer (token counting, quality, gate,
-`score_seat`); `src/tokescore/bench.py` is the harness (scenario loading,
+`src/tokescore/runner.py` is the scorer (token counting, quality, gate,
+`score_runner`); `src/tokescore/bench.py` is the harness (scenario loading,
 adapter, run/compare/report, CLI). Python 3.10+, no runtime dependencies.
 
 ```sh

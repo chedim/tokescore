@@ -1,6 +1,6 @@
-"""Score a seat: delivered answer quality against the resources it spent.
+"""Score a runner: delivered answer quality against the resources it spent.
 
-A seat is a persistent agent that answers one turn at a time with a memory
+A runner is a persistent agent that answers one turn at a time with a memory
 behind it. Quality sits behind a gate, so a cheap answer that loses the point
 scores nothing rather than something small. Token counts, seconds and cost are
 reported beside the score and never folded into it: trading quality for tokens
@@ -56,7 +56,7 @@ def gate(mean_quality: float, threshold: float = DEFAULT_GATE) -> bool:
 
 
 @dataclass(frozen=True)
-class SeatScore:
+class RunnerScore:
     """The score plus every component that produced it, none of them folded in."""
 
     score: float
@@ -73,18 +73,18 @@ class SeatScore:
         return asdict(self)
 
 
-def score_seat(gold: Sequence[str], answer: str, input_tokens: int = 0,
+def score_runner(gold: Sequence[str], answer: str, input_tokens: int = 0,
                output_tokens: int = 0, context_tokens: int = 0, seconds: float = 0.0,
                gate_threshold: float = DEFAULT_GATE, price_in_usd: float = 0.0,
-               price_out_usd: float = 0.0) -> SeatScore:
-    """Score one seat answer: quality behind the gate, resources beside it.
+               price_out_usd: float = 0.0) -> RunnerScore:
+    """Score one runner answer: quality behind the gate, resources beside it.
 
     score is 100 * quality when quality clears the gate, else exactly 0.0.
     """
     q = quality(gold, answer)
     passed = gate(q, gate_threshold)
     cost = input_tokens / 1e6 * price_in_usd + output_tokens / 1e6 * price_out_usd
-    return SeatScore(
+    return RunnerScore(
         score=round(100.0 * q, 6) if passed else 0.0,
         passed=passed,
         gate=round(float(gate_threshold), 6),

@@ -1,6 +1,6 @@
-"""Benchmark a seat against a no-memory baseline.
+"""Benchmark a runner against a no-memory baseline.
 
-One scenario, run twice: with the seat's memory context and without it. Every
+One scenario, run twice: with the runner's memory context and without it. Every
 component is reported beside the score and never folded into it, and the score
 is quality behind a gate -- so a cheap run with weak recall scores nothing.
 """
@@ -16,13 +16,13 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from .seat import count_tokens, quality, terms
+from .runner import count_tokens, quality, terms
 
 SENTENCE = re.compile(r"[.!?]\s+|\n+")
 
 
 def extractive_adapter(task: dict, context: str) -> str:
-    """A local, deterministic stand-in for a seat with memory.
+    """A local, deterministic stand-in for a runner with memory.
 
     Picks the context sentence sharing the most terms with the question. No
     network, no model, no API key: a run is reproducible offline.
@@ -89,7 +89,7 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
                  price_in_usd: float = 0.0, price_out_usd: float = 0.0) -> BenchResult:
     """Run every task through one adapter and total the components.
 
-    context_key names the field holding what the seat is given this run, which
+    context_key names the field holding what the runner is given this run, which
     is how the same tasks are measured with memory and without it. The score is
     the mean quality only when it clears the gate, else 0.
     """
@@ -195,10 +195,10 @@ def _print_report(rep: dict) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="tokescore.bench",
-        description="Score a seat against a no-memory baseline on repeatable tasks.")
+        description="Score a runner against a no-memory baseline on repeatable tasks.")
     parser.add_argument("scenario", help="scenario JSON file")
     parser.add_argument("--memory-context", default="memory",
-                        help="field holding the seat's memory context")
+                        help="field holding the runner's memory context")
     parser.add_argument("--baseline-context", default="baseline",
                         help="field holding the no-memory context")
     parser.add_argument("--gate", type=float, default=1.0,
