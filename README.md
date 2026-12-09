@@ -1,20 +1,24 @@
 # tokescore
 
-`tokescore` scores an **AI seat**, not a text. A seat is a persistent agent that
-answers one turn at a time with a memory behind it, and what is worth scoring is
-what it *delivered* against what it *spent*: answer quality per token of input,
-output and context carry. A seat that says less and remembers less is cheap and
-worthless; a seat that recalls everything and costs a mint is expensive; only
-the ratio between the two means anything.
+`tokescore` scores an **AI runner**, not a text. A runner -- membrane/babyseat,
+grokbot, opencode, or whatever comes next -- is a persistent agent that answers
+one turn at a time with a memory behind it. What is worth scoring is what it
+*delivered* against what it *spent*: answer quality per token of input, output
+and context carry, plus seconds and dollars.
 
-> **Scope:** tokescore does not judge factual truth. It measures whether the
-> seat produced an acceptable answer and what that cost. A wrong but fluent
-> answer scores zero by construction, because quality sits behind a gate.
+Its purpose is to **guide development**: run the same scenario before and after
+a change to the memory or to the runner, and see whether the change bought real
+recall or only bought a smaller token bill.
+
+> **Scope:** tokescore does not judge factual truth and does not compare texts.
+> It measures whether a runner produced an acceptable answer and what that cost.
+> A wrong but fluent answer scores zero by construction, because quality sits
+> behind a gate.
 
 ## The score
 
 A run is a scenario: repeatable tasks, each with a question, a list of
-acceptable answers (`gold`), and the context the seat is given for that run.
+acceptable answers (`gold`), and the context the runner is given for that run.
 Each task produces two independent things:
 
 ```
@@ -24,11 +28,13 @@ score     = 100 * mean_quality if mean_quality >= gate else 0
 ```
 
 - The **gate** (default `1.0`) is the point: below it the score is 0, so token
-  savings can never pay for a lost answer. A silent seat spends nothing and
+  savings can never pay for a lost answer. A silent runner spends nothing and
   scores nothing.
 - Resources are reported **beside** the score, never folded into it. Trading
   quality for tokens is the failure mode being measured, not a discount.
 - `gold` is any-of: a paraphrase keeping the key terms counts in full.
+- `quality` is a cheap deterministic proxy, not a judge: good enough to rank a
+  runner against itself across changes, not a verdict on correctness.
 
 ```python
 from tokescore import score_seat
@@ -40,14 +46,31 @@ print(result.score)      # 100.0
 print(result.as_dict())  # every component, none of them folded in
 ```
 
+## Runners
+
+A runner plugs in through one function, `adapter(task, context) -> str`: given
+the task and the memory context handed to it this run, return the answer. The
+tasks, the gate and the arithmetic stay fixed while the runner varies, so two
+runners -- or two memory designs behind the same runner -- are directly
+comparable on the same scenario.
+
+```python
+from tokescore.bench import load_scenario, report
+
+scenario = load_scenario("scenarios/memory_selftest.json")
+rep = report(scenario, adapter=membrane_adapter)
+rep["memory"]["score"], rep["delta"]  # gated score, and the deltas beside it
+```
+
 ## Run a benchmark
 
-The same tasks run twice -- once with the seat's memory context and once
+The same tasks run twice -- once with the runner's memory context and once
 against a no-memory baseline -- so the delta is a property of the memory
 rather than of the questions.
 
 No network, no model, no API key: a deterministic extractive stand-in ships
-with the harness, so a run is reproducible offline.
+with the harness, so a run is reproducible offline and any machine can check a
+number someone else published.
 
 ```console
 $ PYTHONPATH=src python -m tokescore.bench scenarios/memory_selftest.json
@@ -60,10 +83,9 @@ gate 1.00 PASS FAIL True
 gated score 100.000 0.000
 ```
 
-Swap in your own adapter (`adapter(task, context) -> str`) and the harness
-scores your seat against the same tasks. `--price-in` / `--price-out` add a USD
-column from your token prices; `--gate` moves the bar; `--json` emits the whole
-result including every task row.
+`--price-in` / `--price-out` add a USD column from your runner's token prices;
+`--gate` moves the bar; `--json` emits the whole result including every task
+row.
 
 ## Layout
 

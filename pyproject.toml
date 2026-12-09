@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tokescore"
 version = "0.1.0"
-description = "Score an AI seat: delivered answer quality against spent tokens"
+description = "Efficiency and cost scorer for AI runners: quality behind a gate, tokens/seconds/USD beside it"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
