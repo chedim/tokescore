@@ -1,0 +1,9 @@
+{
+  "name": "tokescore-memory-selftest",
+  "note": "Tiny offline self-test: each task carries a memory context and an empty no-memory baseline.",
+  "tasks": [
+    {"id": "t1", "question": "which database does the project use?", "gold": ["sqlite"], "memory": "The project stores its graph in SQLite and reads it as entities.", "baseline": ""},
+    {"id": "t2", "question": "what python version runs the tests?", "gold": ["3.14"], "memory": "The repository venv runs Python 3.14 and pytest passes eight tests.", "baseline": ""},
+    {"id": "t3", "question": "what blocks the upload?", "gold": ["token"], "memory": "The upload is blocked because no PyPI API token is present.", "baseline": ""}
+  ]
+}
