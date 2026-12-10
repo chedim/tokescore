@@ -108,6 +108,42 @@ def load_adapter(path: str) -> Callable[[dict, str], str]:
     return adapter
 
 
+def _split_answer(result):
+    """Split what an adapter returned into (answer text, usage or None).
+
+    An adapter may return a plain string, or a dict carrying the answer under
+    "answer"/"text" plus the provider's own counts under "input_tokens",
+    "output_tokens", "context_tokens". A live runner reports what the API
+    charged; the estimator is only the fallback for adapters that cannot know.
+    """
+    if isinstance(result, str):
+        return result, None
+    if isinstance(result, dict):
+        text = result.get("answer", result.get("text", ""))
+        return (text or ""), result
+    return str(result or ""), None
+
+
+def _tokens(usage, key, fallback):
+    """The adapter's own count when it reported one, else the estimate."""
+    if isinstance(usage, dict):
+        value = usage.get(key)
+        if int_or_none(value) is not None:
+            return int(value)
+    return fallback
+
+
+def int_or_none(value):
+    """An int if value is a non-negative whole number, else None."""
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
 def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str = "context",
                  system: str = "default", quality_gate: float = 1.0,
                  price_in_usd: float = 0.0, price_out_usd: float = 0.0) -> BenchResult:
@@ -124,6 +160,7 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
         started = time.perf_counter()
         answer = adapter(task, context) or ""
         seconds = time.perf_counter() - started
+        answer, usage = _split_answer(answer)
         q = quality(task.get("gold", []), answer)
         rows.append(TaskResult(
             id=str(task.get("id", "")),
@@ -131,9 +168,10 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
             answer=answer,
             quality=round(q, 6),
             passed=q >= quality_gate,
-            input_tokens=count_tokens(question) + count_tokens(context),
-            output_tokens=count_tokens(answer),
-            context_tokens=count_tokens(context),
+            input_tokens=_tokens(usage, "input_tokens",
+                                 count_tokens(question) + count_tokens(context)),
+            output_tokens=_tokens(usage, "output_tokens", count_tokens(answer)),
+            context_tokens=_tokens(usage, "context_tokens", count_tokens(context)),
             seconds=round(seconds, 6),
         ))
     n = len(rows)
