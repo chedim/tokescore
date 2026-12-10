@@ -137,8 +137,8 @@ rep["memory"]["score"], rep["delta"]  # gated score, and the deltas beside it
 
 `tokescore.runners.openai_compat:chat_adapter` scores a runner you reach over
 HTTP -- OpenAI, Groq, Together, OpenRouter, Ollama, vLLM, LM Studio -- because
-they all answer the same request and report the same usage block. Standard
-library only, no dependency, and again no fork:
+they all answer the same request and report the same usage block. No fork, and
+nothing new to install -- a URL and a key:
 
 ```console
 $ TOKESCORE_OPENAI_MODEL=... PYTHONPATH=src python -m tokescore.bench \
