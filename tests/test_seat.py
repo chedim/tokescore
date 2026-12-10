@@ -91,26 +91,26 @@ TASK = {"id": "h1", "question": "which commit renamed the seat?", "gold": ["9dcb
 class SeatAdapterTests(unittest.TestCase):
     def test_the_new_answer_wins_over_older_messages(self):
         with Door(history=[OLD], answer="9dcb1ed renamed it") as door:
-            self.assertEqual(chat_adapter(TASK, "9dcb1ed"), "9dcb1ed renamed it")
+            self.assertEqual(chat_adapter(TASK, "9dcb1ed")["answer"], "9dcb1ed renamed it")
             self.assertEqual(len(door.posted), 1)
 
     def test_question_and_context_are_one_message(self):
         with Door(answer="x") as door:
-            chat_adapter(TASK, "Commit 9dcb1ed renamed it")
+            chat_adapter(TASK, "Commit 9dcb1ed renamed it")["answer"]
             text = door.posted[0]["text"]
             self.assertIn("which commit renamed the seat?", text)
             self.assertIn("Commit 9dcb1ed renamed it", text)
 
     def test_no_context_asks_the_question_alone(self):
         with Door(answer="x") as door:
-            chat_adapter(TASK, "")
+            chat_adapter(TASK, "")["answer"]
             self.assertEqual(door.posted[0]["text"], "which commit renamed the seat?")
 
     def test_a_silent_seat_raises_instead_of_scoring_zero(self):
         with Door() as door:
             os.environ["TOKESCORE_SEAT_TIMEOUT_S"] = "0.2"
             with self.assertRaises(SeatError):
-                chat_adapter(TASK, "")
+                chat_adapter(TASK, "")["answer"]
             self.assertEqual(len(door.posted), 1)
 
     def test_an_unreachable_seat_raises_with_the_url_in_it(self):
@@ -125,7 +125,7 @@ class SeatAdapterTests(unittest.TestCase):
     def test_an_answer_in_the_response_field_counts_too(self):
         """The seat's own bubble carries `response`, not `text`: both are words."""
         with Door(answer="9dcb1ed") as door:
-            self.assertEqual(chat_adapter(TASK, ""), "9dcb1ed")
+            self.assertEqual(chat_adapter(TASK, "")["answer"], "9dcb1ed")
             self.assertEqual(door.posted[0]["text"], "which commit renamed the seat?")
 
     def test_noise_before_the_reply_is_not_the_answer(self):
@@ -136,7 +136,7 @@ class SeatAdapterTests(unittest.TestCase):
         """
         with Door(history=[OLD], answer="9dcb1ed renamed it") as door:
             door.echo = True  # the stub echoes the question before the reply
-            self.assertEqual(chat_adapter(TASK, "9dcb1ed"), "9dcb1ed renamed it")
+            self.assertEqual(chat_adapter(TASK, "9dcb1ed")["answer"], "9dcb1ed renamed it")
 
     def test_a_second_voice_is_skipped_when_the_sender_is_pinned(self):
         """With TOKESCORE_SEAT_SENDER set, only that sender's bubble counts."""
@@ -144,13 +144,28 @@ class SeatAdapterTests(unittest.TestCase):
             door.other_voice = "a helper line that is not the answer"
             os.environ["TOKESCORE_SEAT_SENDER"] = "reactor"
             try:
-                self.assertEqual(chat_adapter(TASK, ""), "9dcb1ed renamed it")
+                self.assertEqual(chat_adapter(TASK, "")["answer"], "9dcb1ed renamed it")
             finally:
                 os.environ.pop("TOKESCORE_SEAT_SENDER", None)
 
+    def test_the_adapter_reports_counts_and_no_clock(self):
+        """Tokens are stated; seconds are the bench's own business.
+
+        run_scenario times the call itself and ignores a returned clock, so a
+        "seconds" key here would be read as a number that counted and never
+        did.
+        """
+        with Door(answer="9dcb1ed renamed it") as door:
+            out = chat_adapter(TASK, "9dcb1ed")
+            self.assertEqual(out["answer"], "9dcb1ed renamed it")
+            self.assertEqual(out["counted"], "estimate")
+            self.assertNotIn("seconds", out)
+            self.assertGreater(out["input_tokens"], out["output_tokens"])
+            self.assertGreater(out["input_tokens"], out["context_tokens"])
+
     def test_the_history_limit_is_what_the_route_is_asked_for(self):
         with Door(answer="x") as door:
-            chat_adapter(TASK, "")
+            chat_adapter(TASK, "")["answer"]
             self.assertTrue(any(path.startswith("/membrane/chat/messages")
                                 for _, path in ((c[0], c[1]) for c in door.calls)))
 
