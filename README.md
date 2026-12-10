@@ -196,8 +196,9 @@ row.
 
 `src/tokescore/runner.py` is the scorer (token counting, quality, gate,
 `score_runner`); `src/tokescore/bench.py` is the harness (scenario loading,
-adapter resolution, run/compare/report, CLI). Python 3.10+, no runtime
-dependencies.
+adapter resolution, run/compare/report, CLI); `src/tokescore/seat.py` is the
+live runner (`chat_adapter`: ask a running seat's own chat).
+Python 3.10+, no runtime dependencies.
 
 ```sh
 python3 -m pytest -q     # or: python3 -m unittest discover -s tests -v
