@@ -86,6 +86,14 @@ class HistoryScenarioTests(unittest.TestCase):
             self.assertIn("memory", task)
             self.assertEqual(task["baseline"], "")
 
+    def test_history_questions_do_not_pin_moving_numbers(self):
+        """A question whose gold is a count rots: the suite grows, the answer does not."""
+        scenario = load_scenario(HISTORY)
+        for task in scenario["tasks"]:
+            for gold in task["gold"]:
+                self.assertFalse(gold.strip().isdigit(),
+                                 f"{task['id']} pins a count that drifts: {gold!r}")
+
     def test_memory_answers_history_questions_and_no_memory_does_not(self):
         scenario = load_scenario(HISTORY)
         memory = run_scenario(scenario, extractive_adapter, "memory", "memory")

@@ -22,11 +22,11 @@
     },
     {
       "id": "h3",
-      "question": "how many tests does the suite run?",
+      "question": "which two runners are both kept green?",
       "gold": [
-        "31"
+        "pytest and unittest"
       ],
-      "memory": "The suite runs 31 tests, and both pytest and unittest run them.",
+      "memory": "Both runners are kept green: pytest and unittest discover run the same tests.",
       "baseline": ""
     },
     {
