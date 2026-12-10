@@ -1,0 +1,9 @@
+PACK boot 1
+RESIDENT Boot
+RESIDENT Http
+
+-- the boot: open the door when the seat says it started (cliffvm's Http driver: `listen` binds the port, every request arrives
+-- as an entity Request:<n> and a pack decides the answer).
+Boot.started on-setter door-listen:
+  WHEN this.started != None:
+    ('Http:tokescore').listen = {'id': 'boot', 'port': this.door_port or 4096}

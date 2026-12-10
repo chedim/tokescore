@@ -95,6 +95,30 @@ A scenario is data, not code: `name`, `tasks`, and per task `id`, `question`, a
 `gold` any-of list, and the two contexts (`memory`, `baseline`). Add your own and
 point the harness at it; nothing in the code knows about either file.
 
+## As a cliffvm application
+
+`cliff/tokescore.c1f` is the scorer as a [cliffvm](https://github.com/chedim/cliffvm)
+app: the folder is two packs (`boot.c1f`, `score.c1f`) and the scoring is graph
+getters -- no Python in the loop, one binary.
+
+```console
+$ cliffvm run cliff/tokescore.c1f --store tokescore.sqlite3 --port 4096
+$ curl -s -X POST localhost:4096/score -H 'content-type: application/json' \
+    -d '{"gold": ["We use SQLite."], "answer": "We use SQLite for this."}'
+{"score":100.0,"passed":true,"gate":1.0,"quality":1.0,...}
+```
+
+`POST /score` takes `gold`, `answer`, `gate`, `input_tokens`, `output_tokens`,
+`context_tokens`, `seconds`, `price_in`, `price_out`, and answers exactly the keys
+`RunnerScore.as_dict()` has. The terms are the engine's native `word` layer with an
+apostrophe or a hyphen as a split -- Python's casefolded `\w+` -- and
+`tests/test_cliff_app.py` checks parity case by case against `score_runner` when
+the env `CLIFFVM` names a binary (`CLIFFVM` unset: the parity test skips).
+
+What stays Python: scenarios, the bench CLI and the adapters, because running a
+runner means driving *that runner's* process; the app is the scorer, which is pure
+arithmetic.
+
 ## Run a benchmark
 
 The same tasks run twice -- once with the runner's memory context and once

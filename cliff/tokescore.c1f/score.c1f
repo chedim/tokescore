@@ -1,0 +1,54 @@
+PACK score 1
+VIRTUAL Request
+-- tokescore as a cliffvm application: the runner score, computed by the graph (no Python, no process).
+-- A runner is scored: quality behind a gate, the resources beside it and never folded in.
+
+Request.route getter: this.path
+Request.body_json getter:
+  WHEN len(this.body or '') > 0:
+    jb = json(this.body)
+    {} if jb is Error else (jb or {})
+  ELSE: {}
+
+-- terms(text): the casefolded word terms. Python casefolds (`ß` -> ss); c1f has lower, so a `ß` is spelled `ss` by hand here:
+-- the same word set as `re.findall(r'\w+', text.casefold())`. An apostrophe or a hyphen splits a word (Python's \w+ does that too).
+Request.ts_answer_terms getter: distinct([replace(lower(s['text']), 'ß', 'ss') for s in spans(replace(replace(this.ts_answer, "'", ' '), '-', ' '), 'word')])
+Request.ts_answer getter: replace(str(this.body_json['answer'] or ''), 'None', '')
+Request.ts_gold getter: this.body_json['gold'] or []
+Request.ts_gate getter: this.body_json['gate'] if this.body_json['gate'] != None else 1.0
+
+-- quality: the share of the best gold item's terms that the answer actually contains (an empty answer earns 0.0)
+Request.ts_q getter:
+  WHEN len(this.ts_gold) > 0:
+    a = this.ts_answer_terms
+    xs = [len([t for t in g if t in a]) / len(g) for g in [distinct([replace(lower(s['text']), 'ß', 'ss') for s in spans(replace(replace(str(x), "'", ' '), '-', ' '), 'word')]) for x in this.ts_gold] if len(g) > 0]
+    max(xs) if len(xs) > 0 else 0.0
+  ELSE: 1.0
+
+Request.ts_score getter: 100 * this.ts_q if this.ts_q >= this.ts_gate else 0.0
+Request.ts_cost getter: num(this.body_json['input_tokens'] or 0) / 1000000 * num(this.body_json['price_in'] or 0) + num(this.body_json['output_tokens'] or 0) / 1000000 * num(this.body_json['price_out'] or 0)
+
+Request.ts_result getter: {
+  'score': this.ts_score,
+  'passed': this.ts_q >= this.ts_gate,
+  'gate': this.ts_gate,
+  'quality': this.ts_q,
+  'input_tokens': num(this.body_json['input_tokens'] or 0) or 0,
+  'output_tokens': num(this.body_json['output_tokens'] or 0) or 0,
+  'context_tokens': num(this.body_json['context_tokens'] or 0) or 0,
+  'seconds': num(this.body_json['seconds'] or 0.0) or 0.0,
+  'cost_usd': this.ts_cost }
+
+Request.ts_on getter: this.route == '/score' and this.method == 'POST'
+Request.ts_reply getter: {'status': 200, 'headers': {'content-type': 'application/json'}, 'body': this.ts_result} if this.ts_on else None
+
+Request.health_on getter: this.route in ('/health', '/')
+Request.health_reply getter: {'status': 200, 'headers': {'content-type': 'application/json'}, 'body': {'ok': True, 'app': 'tokescore', 'version': '0.1.0'}} if this.health_on else None
+
+Request.miss_reply getter: {'status': 404, 'headers': {'content-type': 'application/json'}, 'body': {'error': 'no such route', 'route': this.route}} if this.ts_on == False and this.health_on == False else None
+
+-- a reply that is worked out is written out: the request holds its connection (`respond`)
+Request.reply getter: this.ts_reply if this.ts_reply != None else (this.health_reply if this.health_reply != None else this.miss_reply)
+Request.reply on-setter answer:
+  WHEN this.reply != None:
+    this.respond = this.reply

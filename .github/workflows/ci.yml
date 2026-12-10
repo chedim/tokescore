@@ -25,3 +25,8 @@ jobs:
         run: PYTHONPATH=src python -m tokescore.bench scenarios/memory_selftest.json
       - name: history benchmark, adapter by dotted path
         run: PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json --adapter tokescore.bench:extractive_adapter
+      - name: the app's packs (cliffvm, when a binary is reachable)
+        run: |
+          BIN=$(command -v cliffvm || echo "")
+          if [ -n "$BIN" ]; then CLIFFVM="$BIN" python -m pytest -q tests/test_cliff_app.py; else
+            echo "no cliffvm on PATH: the app's parity test skips (it never gates the Python suite)"; fi
