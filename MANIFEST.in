@@ -1,4 +1,4 @@
 include LICENSE
 include README.md
 recursive-include scenarios *.json
-recursive-include cliff *.c1f
+recursive-include cliff *.c1f *.md
