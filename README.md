@@ -133,6 +133,28 @@ rep = report(scenario, adapter=adapter)
 rep["memory"]["score"], rep["delta"]  # gated score, and the deltas beside it
 ```
 
+### Any `/v1/chat/completions` door as the runner
+
+`tokescore.runners.openai_compat:chat_adapter` scores a runner you reach over
+HTTP -- OpenAI, Groq, Together, OpenRouter, Ollama, vLLM, LM Studio -- because
+they all answer the same request and report the same usage block. Standard
+library only, no dependency, and again no fork:
+
+```console
+$ TOKESCORE_OPENAI_MODEL=... PYTHONPATH=src python -m tokescore.bench \
+    scenarios/tokescore_history.json \
+    --adapter tokescore.runners.openai_compat:chat_adapter
+```
+
+`TOKESCORE_OPENAI_URL` (default `https://api.openai.com/v1`), `_KEY` (bearer
+token; unset means no `Authorization` header, for a local door), `_MODEL`
+(required -- there is no honest default), `_TIMEOUT_S` (default 120) and
+`_SYSTEM` (a system message only when you set one). The door's own
+`prompt_tokens`/`completion_tokens` become the reported counts; a door that
+sends no usage leaves the word estimate in place. A refusal, a transport
+failure or an empty answer raises instead of scoring 0, because an unpaid or
+broken door must not read as a cheap honest run.
+
 ## Scenarios
 
 Two ship with the package, both offline and both re-run by CI:
