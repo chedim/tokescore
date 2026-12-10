@@ -124,6 +124,31 @@ class AdapterLoadingTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("tokescore-history", out.getvalue())
 
+    def test_cli_turns_a_failing_adapter_into_a_line_and_exit_1(self):
+        """A dead door is not a traceback: it is one line a wrapper can read.
+
+        Exit 1 is the run telling the truth about a runner that failed, and it
+        is distinct from the 2 that names a bad scenario or adapter path.
+        """
+        import io, contextlib, sys, types
+        from tokescore.bench import main
+        mod = types.ModuleType("broken_runner_for_test")
+
+        def broken(task, context):
+            raise RuntimeError("127.0.0.1:1 is dead")
+
+        mod.adapter = broken
+        sys.modules[mod.__name__] = mod
+        self.addCleanup(sys.modules.pop, mod.__name__, None)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main([str(HISTORY), "--adapter", "broken_runner_for_test:adapter"])
+        self.assertEqual(rc, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("broken_runner_for_test:adapter failed", err.getvalue())
+        self.assertIn("127.0.0.1:1 is dead", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

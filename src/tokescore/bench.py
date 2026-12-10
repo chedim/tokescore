@@ -280,8 +280,17 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as exc:
         print(f"tokescore.bench: error: {exc}", file=sys.stderr)
         return 2
-    rep = report(scenario, adapter, args.gate, args.memory_context,
-                 args.baseline_context, args.price_in, args.price_out)
+    try:
+        rep = report(scenario, adapter, args.gate, args.memory_context,
+                     args.baseline_context, args.price_in, args.price_out)
+    except RuntimeError as exc:
+        # An adapter that fails mid-run (a dead door, a refusal, a timeout) must
+        # read as one line, not a traceback: the run told the truth and there is
+        # nothing to fix by reading a stack of urllib frames. Exit 1, distinct
+        # from the 2 that names a bad path, so a wrapper can tell them apart.
+        print(f"tokescore.bench: error: adapter {args.adapter} failed: "
+              f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
     if args.json:
         print(json.dumps(rep, indent=2, sort_keys=True))
     else:
