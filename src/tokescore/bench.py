@@ -98,13 +98,13 @@ def load_adapter(path: str) -> Callable[[dict, str], str]:
     try:
         module = importlib.import_module(module_name)
     except Exception as exc:  # ImportError, but a module may fail on import too
-        raise ValueError(f"cannot import adapter module {module_name!r}: {exc}") from exc
+        raise ValueError(f"cannot import adapter module {module_name!r} from {path!r}: {exc}") from exc
     try:
         adapter = getattr(module, attr)
     except AttributeError as exc:
-        raise ValueError(f"module {module_name!r} has no {attr!r}") from exc
+        raise ValueError(f"adapter {path!r} is not there: module {module_name!r} has no {attr!r}") from exc
     if not callable(adapter):
-        raise ValueError(f"{path} is not callable")
+        raise ValueError(f"adapter {path!r} is not callable: {adapter!r}")
     return adapter
 
 
