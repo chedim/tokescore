@@ -29,7 +29,10 @@ import urllib.error
 import urllib.request
 
 DEFAULT_URL = "http://127.0.0.1:4097"
-"""The door a disposable seat listens on when nothing says otherwise."""
+"""The door a disposable seat listens on when nothing says otherwise.
+
+A default, not a promise: where the launcher is running, 4097 is usually
+the live seat, so name a scratch seat instead of leaning on this."""
 
 
 class SeatError(RuntimeError):

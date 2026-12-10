@@ -102,6 +102,13 @@ A bare `cliffvm run <app>` has a door and no reactor -- nothing answers there,
 which is the timeout above, not a zero. A seat that answers is the launcher's
 (a seat with its peers), and that is what this adapter is for.
 
+`4097` is a default, not a promise. On a machine where the launcher is running
+it is usually the live seat -- the one someone is talking through -- so a run
+that leans on the default with a token in the environment posts every task into
+a real chat. Say which seat explicitly; it costs one line and removes the
+collision. (Without a token the live seat answers 401, so the mistake is loud
+rather than silent.)
+
 In-process, the same function is a keyword argument, and `load_adapter` resolves
 the dotted path for you:
 
