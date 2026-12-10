@@ -1,0 +1,125 @@
+"""Drive a live seat: ask the bench's tasks of a seat's own chat.
+
+A seat's only surface that answers with a runner's words is its chat -- a
+message in, a message back (a bare seat has no /v1/chat/completions, and its
+chat route is the one place an answer is a message). So the adapter posts the
+question with the run's context as the message body and waits for the seat's
+own message to land beside it, then hands those words to the bench: the score
+is what the seat delivered, and the spent tokens are counted from that answer.
+
+Point it at a DISPOSABLE seat -- `cliffvm run <app> --data-dir /tmp/bench`,
+never the seat someone is talking through: every task becomes a real message
+in that chat, and its reactor will answer each one.
+
+Configuration is the environment, so `load_adapter`'s one dotted path is all
+the CLI needs:
+
+  TOKESCORE_SEAT_URL        door base url      (default http://127.0.0.1:4097)
+  TOKESCORE_SEAT_TOKEN      bearer token       (bare seats take none)
+  TOKESCORE_SEAT_TIMEOUT_S  per-task wait      (default 300)
+  TOKESCORE_SEAT_POLL_S     poll interval      (default 0.5)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+DEFAULT_URL = "http://127.0.0.1:4097"
+"""The door a disposable seat listens on when nothing says otherwise."""
+
+
+class SeatError(RuntimeError):
+    """The seat did not answer: a transport failure or a wait that ran out.
+
+    Raised, never swallowed into an empty answer: an empty answer scores zero,
+    which would report a broken seat as a quiet, cheap, honest failure.
+    """
+
+
+def _base() -> str:
+    return (os.environ.get("TOKESCORE_SEAT_URL") or DEFAULT_URL).rstrip("/")
+
+
+def _float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name) or default)
+    except ValueError as exc:
+        raise SeatError(f"{name} must be a number, got {os.environ.get(name)!r}") from exc
+
+
+def _call(method: str, path: str, body: dict | None = None, timeout: float = 30.0) -> dict:
+    data = None if body is None else json.dumps(body).encode()
+    headers = {"Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    token = os.environ.get("TOKESCORE_SEAT_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(_base() + path, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as reply:
+            raw = reply.read()
+    except urllib.error.HTTPError as exc:
+        raise SeatError(f"{method} {path} -> {exc.code} {exc.read()[:200]!r}") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise SeatError(f"{method} {path} on {_base()} failed: {exc}") from exc
+    try:
+        return json.loads(raw or b"{}")
+    except ValueError as exc:
+        raise SeatError(f"{method} {path} answered no JSON: {raw[:200]!r}") from exc
+
+
+def post_message(text: str) -> str:
+    """Put one message into the chat; the seat's id for it."""
+    row = _call("POST", "/membrane/chat/message", {"text": text})
+    mid = row.get("id")
+    if not mid:
+        raise SeatError(f"the seat accepted the message but named no id: {row}")
+    return str(mid)
+
+
+def _recent(limit: int = 20) -> list:
+    """The chat's newest messages, oldest first."""
+    return _call("GET", f"/membrane/chat/messages?limit={limit}").get("messages", []) or []
+
+
+def _words(row: dict) -> str:
+    return (row.get("text") or "").strip() or (row.get("response") or "").strip()
+
+
+def wait_for_answer(mid: str, seen: set, timeout: float, poll: float) -> str:
+    """The first message that was not in the chat before we spoke: the answer.
+
+    `seen` is the ids the chat held BEFORE the question was posted: the chat is
+    a flat list and the seat answers beside the question, so the answer is a
+    new id -- and taking any other row (there are older ones) would score last
+    task's words against this task's gold.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        for row in _recent():
+            rid = str(row.get("id"))
+            if rid == mid or rid in seen:
+                continue
+            text = _words(row)
+            if text:
+                return text
+        if time.monotonic() >= deadline:
+            raise SeatError(f"no answer to message {mid} within {timeout:g}s on {_base()}")
+        time.sleep(poll)
+
+
+def chat_adapter(task: dict, context: str) -> str:
+    """Ask one bench task of a live seat and return the words it answered with."""
+    question = (task.get("question") or "").strip()
+    body = f"{question}\n\n{context.strip()}" if (context or "").strip() else question
+    if not body:
+        return ""
+    seen = {str(row.get("id")) for row in _recent()}
+    mid = post_message(body)
+    return wait_for_answer(mid, seen, _float("TOKESCORE_SEAT_TIMEOUT_S", 300.0),
+                           _float("TOKESCORE_SEAT_POLL_S", 0.5))

@@ -68,6 +68,40 @@ $ PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json --ad
 tokescore.bench: error: cannot import adapter module 'nope': No module named 'nope'
 ```
 
+### A live seat as the runner
+
+`tokescore.seat:chat_adapter` drives a running seat through its own chat: the
+question and the run's context go in as one message, and the bench scores the
+words the seat answers with. Turn-key, no fork, only the environment:
+
+```console
+$ TOKESCORE_SEAT_URL=http://127.0.0.1:4097 \
+  TOKESCORE_SEAT_TOKEN=... \
+  PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json \
+    --adapter tokescore.seat:chat_adapter
+```
+
+`TOKESCORE_SEAT_TIMEOUT_S` (default 300) is the per-task wait,
+`TOKESCORE_SEAT_POLL_S` (default 0.5) the poll interval.
+
+Two things this adapter is careful about, because both would turn a broken seat
+into a flattering report:
+
+- **It scores the answer that came after the question.** A chat is a flat list,
+  so an older message is one `?limit=` away from being mistaken for the reply;
+  the adapter snapshots the ids before it posts and takes the first new one.
+- **A seat that never answers raises `SeatError`, it does not return `""`.** An
+  empty answer scores zero, which reads as an honest, cheap failure rather than
+  a timeout.
+
+Point it at a **disposable** seat, never the one someone is talking through:
+per the contract every task becomes a real message in that chat, and a seat
+with a reactor answers each one.
+
+A bare `cliffvm run <app>` has a door and no reactor -- nothing answers there,
+which is the timeout above, not a zero. A seat that answers is the launcher's
+(a seat with its peers), and that is what this adapter is for.
+
 In-process, the same function is a keyword argument, and `load_adapter` resolves
 the dotted path for you:
 
