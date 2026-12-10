@@ -18,6 +18,8 @@ the CLI needs:
   TOKESCORE_SEAT_TOKEN      bearer token       (bare seats take none)
   TOKESCORE_SEAT_TIMEOUT_S  per-task wait      (default 300)
   TOKESCORE_SEAT_POLL_S     poll interval      (default 0.5)
+  TOKESCORE_SEAT_SENDER     sender whose bubble is the answer (default: any
+                            sender that is not us -- see wait_for_answer)
 """
 
 from __future__ import annotations
@@ -94,19 +96,46 @@ def _words(row: dict) -> str:
     return (row.get("text") or "").strip() or (row.get("response") or "").strip()
 
 
+def _is_answer(row: dict, mid: str, sender: str | None) -> bool:
+    """Did the seat write this row, or did we?
+
+    Three ways a row is not the answer: it is the very message we posted (its
+    id is `mid`); nobody is named as its sender (a client post -- and we are
+    the client, so that is our echo, not the seat's reply); or a sender is
+    pinned with TOKESCORE_SEAT_SENDER and this is somebody else's bubble. The
+    seat's words arrive on its reactor's bubble, which names who said them.
+    """
+    if str(row.get("id")) == mid:
+        return False
+    who = row.get("sent_by")
+    if not who:
+        return False
+    if sender:
+        return who == sender
+    return True
+
+
 def wait_for_answer(mid: str, seen: set, timeout: float, poll: float) -> str:
-    """The first message that was not in the chat before we spoke: the answer.
+    """The seat's own message that landed after we spoke: the answer.
 
     `seen` is the ids the chat held BEFORE the question was posted: the chat is
     a flat list and the seat answers beside the question, so the answer is a
     new id -- and taking any other row (there are older ones) would score last
     task's words against this task's gold.
+
+    "New" is not enough. A chat carries more than the reply: an echo of the
+    question, a tool line, a status bubble. Taking the first new row with words
+    would score that noise as the answer, so a row only counts when it was not
+    written by us (see `_is_answer`) -- the seat speaks on its own bubble, with
+    its own sender. TOKESCORE_SEAT_SENDER pins which sender that must be when a
+    chat has several voices; unset, any sender but ours is accepted.
     """
+    sender = os.environ.get("TOKESCORE_SEAT_SENDER") or None
     deadline = time.monotonic() + timeout
     while True:
         for row in _recent():
             rid = str(row.get("id"))
-            if rid == mid or rid in seen:
+            if rid in seen or not _is_answer(row, mid, sender):
                 continue
             text = _words(row)
             if text:

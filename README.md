@@ -82,7 +82,13 @@ $ TOKESCORE_SEAT_URL=http://127.0.0.1:4097 \
 ```
 
 `TOKESCORE_SEAT_TIMEOUT_S` (default 300) is the per-task wait,
-`TOKESCORE_SEAT_POLL_S` (default 0.5) the poll interval.
+`TOKESCORE_SEAT_POLL_S` (default 0.5) the poll interval, and
+`TOKESCORE_SEAT_SENDER` pins whose message counts as the answer (unset: any
+sender that is not you). A seat's chat is not a pure question/answer channel:
+your own post lands in it, and a chat may also carry echoes, tool lines or a
+second voice. The adapter therefore scores a row only if it was not written by
+the asker and it names a sender -- otherwise it would score your own question
+back at you, which is a very flattering zero.
 
 Two things this adapter is careful about, because both would turn a broken seat
 into a flattering report:

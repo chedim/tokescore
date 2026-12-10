@@ -21,6 +21,8 @@ class Door:
     def __init__(self, history=None, answer=None):
         self.messages = list(history or [])
         self.answer = answer
+        self.echo = False
+        self.other_voice = None
         self.posted = []
         self.calls = []
         door = self
@@ -49,6 +51,12 @@ class Door:
                 mid = f"{1000 + len(door.posted)}-00000001"
                 door.messages.append({"id": mid, "text": body.get("text"), "sent_by": None,
                                       "response": None})
+                if door.echo:
+                    door.messages.append({"id": mid + "e", "text": "sent: " + body.get("text", ""),
+                                          "sent_by": None, "response": None})
+                if door.other_voice is not None:
+                    door.messages.append({"id": mid + "o", "text": door.other_voice,
+                                          "sent_by": "membrama", "response": None})
                 if door.answer is not None:
                     door.messages.append({"id": mid + "r", "text": "", "sent_by": "reactor",
                                           "response": door.answer})
@@ -119,6 +127,26 @@ class SeatAdapterTests(unittest.TestCase):
         with Door(answer="9dcb1ed") as door:
             self.assertEqual(chat_adapter(TASK, ""), "9dcb1ed")
             self.assertEqual(door.posted[0]["text"], "which commit renamed the seat?")
+
+    def test_noise_before_the_reply_is_not_the_answer(self):
+        """A status/tool/echo bubble lands first; the seat's own bubble is the answer.
+
+        This is the case a real chat hits: the reactor's bubble carries the
+        words, and anything the client-side echo prints must not be scored.
+        """
+        with Door(history=[OLD], answer="9dcb1ed renamed it") as door:
+            door.echo = True  # the stub echoes the question before the reply
+            self.assertEqual(chat_adapter(TASK, "9dcb1ed"), "9dcb1ed renamed it")
+
+    def test_a_second_voice_is_skipped_when_the_sender_is_pinned(self):
+        """With TOKESCORE_SEAT_SENDER set, only that sender's bubble counts."""
+        with Door(history=[OLD], answer="9dcb1ed renamed it") as door:
+            door.other_voice = "a helper line that is not the answer"
+            os.environ["TOKESCORE_SEAT_SENDER"] = "reactor"
+            try:
+                self.assertEqual(chat_adapter(TASK, ""), "9dcb1ed renamed it")
+            finally:
+                os.environ.pop("TOKESCORE_SEAT_SENDER", None)
 
     def test_the_history_limit_is_what_the_route_is_asked_for(self):
         with Door(answer="x") as door:
