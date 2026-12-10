@@ -48,11 +48,17 @@ print(result.as_dict())  # every component, none of them folded in
 
 ## Runners
 
-A runner plugs in through one function, `adapter(task, context) -> str`: given
-the task and the memory context handed to it this run, return the answer. The
+A runner plugs in through one function, `adapter(task, context)`: given the
+task and the memory context handed to it this run, return the answer. The
 tasks, the gate and the arithmetic stay fixed while the runner varies, so two
 runners -- or two memory designs behind the same runner -- are directly
 comparable on the same scenario.
+
+Return a string, or a dict `{"answer": ..., "input_tokens": n,
+"output_tokens": n, "context_tokens": n}` when the runner knows what its
+provider billed: those counts are the ones totalled instead of the word
+estimate, which stays the fallback for adapters that cannot know (`"text"`
+works in place of `"answer"`; nonsense counts fall back rather than zero).
 
 You do not fork to score a runner. Point the CLI at it by dotted path:
 
