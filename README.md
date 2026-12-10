@@ -65,7 +65,7 @@ An unresolvable path is one line on stderr and exit 2, not a traceback:
 
 ```console
 $ PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json --adapter nope:x
-tokescore.bench: error: cannot import adapter module 'nope': No module named 'nope'
+tokescore.bench: error: cannot import adapter module 'nope' from 'nope:x': No module named 'nope'
 ```
 
 ### A live seat as the runner
