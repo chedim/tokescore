@@ -216,9 +216,29 @@ gated score 100.000 0.000
 ```
 
 `--adapter` names the runner to score (default: the offline stand-in);
-`--price-in` / `--price-out` add a USD column from your runner's token prices;
-`--gate` moves the bar; `--json` emits the whole result including every task
-row.
+`--baseline-adapter` names the runner for the no-memory run, when the same one
+cannot play both parts; `--price-in` / `--price-out` add a USD column from your
+runner's token prices; `--gate` moves the bar; `--json` emits the whole result
+including every task row.
+
+### A seat that remembers its own turns
+
+One adapter is enough while the difference between the two runs lives in the
+task text. It is not enough for a runner whose *own* state differs between
+them: a seat with a memory keeps what it was told, so the same callable answers
+the no-memory run out of what it remembers and the delta reads as a hard-won
+zero. Hand the baseline run its own seat instead:
+
+```console
+$ TOKESCORE_SEAT_URL=http://127.0.0.1:4097   PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json     --adapter tokescore.seat:chat_adapter --baseline-adapter fresh_seat:chat_adapter
+```
+
+`fresh_seat:chat_adapter` is any second callable with the same one-function
+contract -- a disposable seat launched with `cliffvm run <app> --data-dir
+/tmp/bench-nomem` and pointed at by its own `TOKESCORE_SEAT_URL`. Same
+scenario, same questions, same gate: only the seat varies, so the number that
+moves is the seat's memory. Left unset, `--baseline-adapter` is `--adapter` and
+the run is exactly what it was.
 
 ## Layout
 

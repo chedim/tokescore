@@ -150,5 +150,63 @@ class AdapterLoadingTests(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
 
 
+class BaselineAdapterTests(unittest.TestCase):
+    """The no-memory run may be handed its own adapter.
+
+    A runner whose OWN state differs between the two runs cannot be measured
+    by one callable: the same seat answers both runs out of what it kept. One
+    extra argument is the whole fix, and one adapter still means one adapter.
+    """
+
+    def test_no_baseline_adapter_is_exactly_the_old_behaviour(self):
+        scenario = load_scenario(SCENARIO)
+        implicit = report(scenario, extractive_adapter)
+        explicit = report(scenario, extractive_adapter, baseline_adapter=None)
+        # Seconds are wall clock, and two runs never tick the same: the
+        # promise is that the same adapter is used and every COUNTED number
+        # is identical, not that the clock repeats itself.
+        def counted(x):
+            """Everything but the wall clock: seconds are not reproducible."""
+            if isinstance(x, dict):
+                return {k: counted(v) for k, v in x.items() if "seconds" not in k}
+            if isinstance(x, list):
+                return [counted(v) for v in x]
+            return x
+        self.assertIn("seconds_delta", implicit["delta"])
+        self.assertIn("seconds_delta", explicit["delta"])
+        self.assertEqual(counted(implicit), counted(explicit))
+
+    def test_a_baseline_adapter_is_used_for_the_no_memory_run(self):
+        scenario = load_scenario(SCENARIO)
+        rep = report(scenario, extractive_adapter, 1.0, "memory", "baseline",
+                     0.0, 0.0, EMPTY)
+        self.assertGreater(rep["memory"]["mean_quality"], 0.0)
+        self.assertEqual(rep["baseline"]["mean_quality"], 0.0)
+        self.assertEqual(rep["baseline"]["score"], 0.0)
+
+    def test_the_baseline_adapter_own_counts_are_kept(self):
+        scenario = {"name": "counts", "tasks": [
+            {"id": "r1", "question": "which commit renamed the seat?",
+             "gold": ["9dcb1ed"], "memory": "the rename is 9dcb1ed", "baseline": ""}]}
+
+        def counter(task, context):
+            return {"answer": "9dcb1ed", "input_tokens": 42, "output_tokens": 7,
+                    "context_tokens": 0, "seconds": 1.0}
+
+        rep = report(scenario, extractive_adapter, 1.0, "memory", "baseline",
+                     0.0, 0.0, counter)
+        self.assertEqual(rep["baseline"]["input_tokens"], 42)
+        self.assertEqual(rep["baseline"]["output_tokens"], 7)
+
+    def test_cli_takes_a_second_adapter_path(self):
+        import contextlib, io
+        from tokescore.bench import main
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = main([str(SCENARIO), "--adapter", "tokescore.bench:extractive_adapter",
+                       "--baseline-adapter", "tokescore.bench:extractive_adapter"])
+        self.assertEqual(rc, 0)
+        self.assertIn("mean quality", out.getvalue())
+
 if __name__ == "__main__":
     unittest.main()

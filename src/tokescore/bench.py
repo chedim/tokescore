@@ -213,12 +213,23 @@ def compare(memory: BenchResult, baseline: BenchResult) -> dict:
 
 def report(scenario, adapter=extractive_adapter, quality_gate=1.0,
            memory_key="memory", baseline_key="baseline",
-           price_in_usd=0.0, price_out_usd=0.0) -> dict:
-    """Run one scenario with memory and without it, and return both plus deltas."""
+           price_in_usd=0.0, price_out_usd=0.0, baseline_adapter=None) -> dict:
+    """Run one scenario with memory and without it, and return both plus deltas.
+
+    One scenario, two contexts, one callable -- that is enough whenever the
+    difference between the runs lives in the task text. It is NOT enough for a
+    runner whose own state differs between them: a seat with a memory of its
+    own answers the no-memory run from what it remembers, because the callable
+    is the same object and it kept it. So the baseline run may be handed its
+    own adapter -- a second seat, or the same one told to forget -- and the
+    delta then says whether that memory paid for itself, in quality against
+    tokens and seconds.
+    """
+    baseline_adapter = adapter if baseline_adapter is None else baseline_adapter
     memory = run_scenario(scenario, adapter, memory_key, "memory", quality_gate,
                           price_in_usd, price_out_usd)
-    baseline = run_scenario(scenario, adapter, baseline_key, "no-memory", quality_gate,
-                            price_in_usd, price_out_usd)
+    baseline = run_scenario(scenario, baseline_adapter, baseline_key, "no-memory",
+                            quality_gate, price_in_usd, price_out_usd)
     return {
         "scenario": memory.scenario,
         "memory": memory.as_dict(),
@@ -272,17 +283,22 @@ def main(argv=None) -> int:
     parser.add_argument("--adapter", default="tokescore.bench:extractive_adapter",
                         help="module:callable plugging in the runner (default: the "
                              "offline extractive stand-in)")
+    parser.add_argument("--baseline-adapter", default=None,
+                        help="module:callable for the no-memory run when the "
+                        "runner's own state differs (default: --adapter)")
     parser.add_argument("--json", action="store_true", help="print the whole result as JSON")
     args = parser.parse_args(argv)
     try:
         scenario = load_scenario(args.scenario)
         adapter = load_adapter(args.adapter)
+        baseline_adapter = load_adapter(args.baseline_adapter) if args.baseline_adapter else None
     except (OSError, ValueError) as exc:
         print(f"tokescore.bench: error: {exc}", file=sys.stderr)
         return 2
     try:
         rep = report(scenario, adapter, args.gate, args.memory_context,
-                     args.baseline_context, args.price_in, args.price_out)
+                     args.baseline_context, args.price_in, args.price_out,
+                     args.baseline_adapter and baseline_adapter)
     except RuntimeError as exc:
         # An adapter that fails mid-run (a dead door, a refusal, a timeout) must
         # read as one line, not a traceback: the run told the truth and there is

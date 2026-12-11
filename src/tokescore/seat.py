@@ -30,6 +30,8 @@ import time
 import urllib.error
 import urllib.request
 
+from .runner import count_tokens
+
 DEFAULT_URL = "http://127.0.0.1:4097"
 """The door a disposable seat listens on when nothing says otherwise.
 
@@ -145,13 +147,32 @@ def wait_for_answer(mid: str, seen: set, timeout: float, poll: float) -> str:
         time.sleep(poll)
 
 
-def chat_adapter(task: dict, context: str) -> str:
-    """Ask one bench task of a live seat and return the words it answered with."""
+def chat_adapter(task: dict, context: str):
+    """Ask one bench task of a live seat; hand the bench words AND what was spent.
+
+    The words are the answer; the counts are what this adapter can state: input
+    is the body it actually posted, context is the memory it was handed, output
+    is a word-count ESTIMATE -- a delivered chat row carries words, an id, a
+    sender and a response field, and nothing that names what it cost. Seconds
+    are NOT returned on purpose: run_scenario times the call itself, so a
+    number here would be ignored, and one that is ignored is a trap for a
+    reader. Reporting the tokens changes no score (run_scenario already prefers
+    an adapter's counts; the fallback would have computed these same three),
+    it only replaces that silent fallback with a stated one.
+    """
     question = (task.get("question") or "").strip()
     body = f"{question}\n\n{context.strip()}" if (context or "").strip() else question
     if not body:
-        return ""
+        return {"answer": "", "input_tokens": 0, "context_tokens": 0,
+                "output_tokens": 0, "counted": "estimate"}
     seen = {str(row.get("id")) for row in _recent()}
     mid = post_message(body)
-    return wait_for_answer(mid, seen, _float("TOKESCORE_SEAT_TIMEOUT_S", 300.0),
-                           _float("TOKESCORE_SEAT_POLL_S", 0.5))
+    words = wait_for_answer(mid, seen, _float("TOKESCORE_SEAT_TIMEOUT_S", 300.0),
+                            _float("TOKESCORE_SEAT_POLL_S", 0.5))
+    return {
+        "answer": words,
+        "input_tokens": count_tokens(body),
+        "context_tokens": count_tokens(context or ""),
+        "output_tokens": count_tokens(words),
+        "counted": "estimate",
+    }
