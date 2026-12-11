@@ -1,7 +1,9 @@
 # tokescore
 
-`tokescore` scores an **AI runner**, not a text: what it *delivered* against what
-it *spent*. A run is a scenario of repeatable tasks, each with a question, a list
+`tokescore` scores a **seat**, not a text and not a model: what the seat
+*delivered* against what it *spent*. A seat is a place an AI answers from --
+its own memory, its own context -- so the thing being ranked is where the answer
+came from, not which model is bolted to it. A run is a scenario of repeatable tasks, each with a question, a list
 of acceptable answers (`gold`), and the context the runner is handed for that
 run. The same tasks run twice -- once with the runner's memory context and once
 without -- so the delta is a property of the memory, not of the questions.
@@ -20,7 +22,9 @@ recall or only bought a smaller token bill.
 The table below is **generated**, not typed: it is the output of
 `python3 bench/rank.py`, which reads every committed `bench/*.json` (each one a
 `tokescore.bench --json` dump). Regenerate it after any run, so a hand-edited row
-cannot survive a re-run.
+cannot survive a re-run. Each row names a **seat** (the runner a run was pointed
+at), not a model: a row says which place answered and what memory it was handed,
+not which weights were behind it.
 
 <!-- rank.py output -->
 
@@ -30,8 +34,6 @@ cannot survive a re-run.
 | tokescore-memory-selftest | baseline | 0.000 | 0.0 | fail | 16 | 0 | 0 | 0.0 | 1.00 | 0.0 |
 | tokescore-history | memory | 1.000 | 100.0 | PASS | 138 | 93 | 93 | 0.0 | 1.00 | 100.0 |
 | tokescore-history | baseline | 0.000 | 0.0 | fail | 45 | 0 | 0 | 0.0 | 1.00 | 0.0 |
-| tokescore-history / qwen2.5:7b-instruct | memory | 0.750 | 0.0 | fail | 347 | 1654 | 93 | 68.0 | 1.00 | 0.0 |
-| tokescore-history / qwen2.5:7b-instruct | baseline | 0.167 | 0.0 | fail | 228 | 1304 | 0 | 50.5 | 1.00 | 0.0 |
 
 `quality` is the share of the best gold answer's terms the answer contains;
 `score` is `100 * mean_quality` only when the mean clears the gate, else 0; the
@@ -43,11 +45,12 @@ rest are the resources reported *beside* the score and never folded into it.
   the context it is handed, so it scores 1.000 with memory and 0.000 without *by
   construction*. That is the harness proving itself end to end -- it is not
   evidence that any real runner recalls anything.
-- **The live row is the interesting one.** A local `qwen2.5:7b-instruct` (keyless
-  Ollama) reaches 0.750 with the memory context against 0.167 without it: memory
-  lifts recall for **+119 input / +350 output tokens and +17 s**. Neither arm
-  clears the default gate of 1.0, so both score **0** -- the honest headline is
-  that this model is not yet good enough to *earn* a score, not that it is cheap.
+- **A live row is a seat, named by the seat.** Point the bench at a seat's own
+  chat (`tokescore.seat:chat_adapter`) and the row is that seat's; memory lifts
+  recall for the seat that reads its own context and not for the seat that does
+  not. Whatever provider sits behind the door is not the thing ranked -- the
+  committed rows here are offline controls, so what they prove is the harness,
+  not a model's quality.
 - **A zero here is information, not a failure.** The gate is the point: token
   savings can never pay for a lost answer, so a run that loses one task's answer
   scores nothing however few tokens it spent.
@@ -62,8 +65,8 @@ $ PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json \
 ```
 
 Contributions are the runs themselves: a committed `bench/*.json` is a row, and
-the provenance (door, model, key, command) travels inside the file under
-`_provenance`.
+the provenance (door, runner, key, command) travels inside the file under
+`_provenance`. Name the seat/adapter, not a model: the row ranks the seat.
 
 ## 2. Methodology
 
@@ -103,24 +106,24 @@ time score  = 100 * mean_quality * time_factor, only when the gate passes
   no usage leaves the word-count estimate in place. A delivered chat row reports
   no cost at all, so the seat adapter states the counts it can and the estimate
   stands behind the rest. Treat token columns as direction, not accounting.
-- **A live model is not reproducible byte for byte.** The `qwen2.5:7b-instruct`
-  row above moved between runs (an earlier run gave 1.000 / 0.083; this one gave
-  0.750 / 0.167) and per-task answers move with it. The *direction* is stable --
-  the memory arm sits far above the no-memory arm every time -- the digits are
-  not. Any published live number carries the run it came from, in the JSON.
-- **Seconds are not portable across machines or harnesses.** A local 7b model on
-  a laptop and the same model behind a busy shared door are not the same run; the
-  time column measures the harness the run actually used, not the model in the
-  abstract. Compare seconds only within one harness, and prefer the budget-scaled
+- **A live seat is not reproducible byte for byte.** A seat answers from its own
+  context, so a live row moves between runs and per-task answers move with it.
+  The *direction* is stable -- the memory arm sits above the no-memory arm -- the
+  digits are not. Any published live number carries the run it came from, in the
+  JSON, and names the seat that produced it.
+- **Seconds are not portable across machines or harnesses.** One seat on a laptop and the same seat behind
+  a busy shared door are not the same run; the time column measures the harness
+  the run actually used, not an abstract score. Compare seconds only within one harness, and prefer the budget-scaled
   `time score` over raw wall-clock when ranking across doors.
 - **The seat is swapped by config, not rewritten.** When a runner's own state
   differs between arms, one adapter cannot play both parts: the same callable
   answers the no-memory run from what it remembers. `--baseline-adapter` names a
   second callable (a fresh seat) so the number that moves is the seat's memory.
 - **A claim can be caught out.** An earlier "15:1" table in this project varied
-  the *model*, not the *seat*, and said so only in the surrounding prose. The
-  fix is the rule this section follows: a number is only evidence about what the
-  command actually varied.
+  the *model*, not the *seat*, and said so only in the surrounding prose. That is
+  the mistake this repo no longer makes: tokescore scores seats, so a table that
+  varies a model is not a tokescore table. The rule this section follows: a
+  number is only evidence about what the command actually varied.
 
 ## Runners
 
@@ -142,16 +145,20 @@ An unresolvable path is one line on stderr and exit 2, not a traceback; an
 adapter that fails mid-run (a dead door, a refusal, a timeout) is one line and
 exit 1, so a wrapper can tell them apart.
 
-### Any `/v1/chat/completions` door as the runner
+### A door a seat listens behind
 
-`tokescore.runners.openai_compat:chat_adapter` scores a runner you reach over
-HTTP -- OpenAI, Groq, Together, OpenRouter, Ollama, vLLM, LM Studio -- because
-they answer the same request and report the same usage block. No fork, nothing
-to install: a URL and a key.
+Some seats sit behind an HTTP door. `tokescore.runners.openai_compat:chat_adapter`
+reaches that door and scores the seat's answer from it; the door is transport for
+the seat, not the thing being ranked. The adapter exists so any `/v1/chat/completions`
+endpoint can stand in for a seat -- a local Ollama, a vLLM box, a hosted service --
+because they answer the same request and report the same usage block. No fork,
+nothing to install: a URL and a key. (This is not a model leaderboard: a row
+still names the seat, and the provider behind the door is provenance, not the
+subject.)
 
 ```console
 $ TOKESCORE_OPENAI_URL=http://127.0.0.1:11434/v1 \
-  TOKESCORE_OPENAI_MODEL=qwen2.5:7b-instruct \
+  TOKESCORE_OPENAI_MODEL=<the model this door serves> \
   PYTHONPATH=src python -m tokescore.bench scenarios/tokescore_history.json \
     --adapter tokescore.runners.openai_compat:chat_adapter
 ```

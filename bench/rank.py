@@ -37,9 +37,16 @@ def row(rep: dict, arm: str) -> dict:
 
 
 def runner_name(path: Path, rep: dict) -> str:
+    """Name the RUNNER the row scored -- the seat/adapter, never the model.
+
+    tokescore scores a seat, not a model: the column is who answered (the
+    adapter the run was pointed at), so a row is comparable to another row
+    with the same seat and a different memory, not to a different model.
+    """
     scenario = rep.get("scenario", path.stem)
-    model = (rep.get("_provenance") or {}).get("model")
-    return scenario if not model else f"{scenario} / {model}"
+    prov = rep.get("_provenance") or {}
+    runner = prov.get("runner") or prov.get("adapter")
+    return scenario if not runner else f"{scenario} / {runner}"
 
 
 def main(argv=None) -> int:
