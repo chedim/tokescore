@@ -1,0 +1,176 @@
+{
+  "baseline": {
+    "context_tokens": 0,
+    "cost_usd": 0.0,
+    "input_tokens": 45,
+    "mean_quality": 0.0,
+    "output_tokens": 0,
+    "passed": false,
+    "quality_gate": 1.0,
+    "scenario": "tokescore-history",
+    "score": 0.0,
+    "seconds": 0.0,
+    "system": "no-memory",
+    "tasks": [
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h1",
+        "input_tokens": 8,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "which commit renamed the seat to the runner?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h2",
+        "input_tokens": 7,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "what can token savings never pay for?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h3",
+        "input_tokens": 7,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "which two runners are both kept green?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h4",
+        "input_tokens": 10,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "which python version runs the tests in the repo venv?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h5",
+        "input_tokens": 4,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "what is tokescore for?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "h6",
+        "input_tokens": 9,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "what does the default gate demand of a run?",
+        "seconds": 0.0
+      }
+    ],
+    "tasks_n": 6
+  },
+  "delta": {
+    "context_token_delta": 93,
+    "cost_delta_usd": 0.0,
+    "gate_pass": true,
+    "input_token_delta": 93,
+    "output_token_delta": 93,
+    "quality_delta": 1.0,
+    "seconds_delta": 5.6e-05
+  },
+  "memory": {
+    "context_tokens": 93,
+    "cost_usd": 0.0,
+    "input_tokens": 138,
+    "mean_quality": 1.0,
+    "output_tokens": 93,
+    "passed": true,
+    "quality_gate": 1.0,
+    "scenario": "tokescore-history",
+    "score": 100.0,
+    "seconds": 5.6e-05,
+    "system": "memory",
+    "tasks": [
+      {
+        "answer": "Commit 9dcb1ed renamed the seat to the runner in src/tokescore/runner.py.",
+        "context_tokens": 13,
+        "id": "h1",
+        "input_tokens": 21,
+        "output_tokens": 13,
+        "passed": true,
+        "quality": 1.0,
+        "question": "which commit renamed the seat to the runner?",
+        "seconds": 1.4e-05
+      },
+      {
+        "answer": "Token savings can never pay for a lost answer: a run that loses the answer scores zero.",
+        "context_tokens": 17,
+        "id": "h2",
+        "input_tokens": 24,
+        "output_tokens": 17,
+        "passed": true,
+        "quality": 1.0,
+        "question": "what can token savings never pay for?",
+        "seconds": 1e-05
+      },
+      {
+        "answer": "Both runners are kept green: pytest and unittest discover run the same tests.",
+        "context_tokens": 13,
+        "id": "h3",
+        "input_tokens": 20,
+        "output_tokens": 13,
+        "passed": true,
+        "quality": 1.0,
+        "question": "which two runners are both kept green?",
+        "seconds": 7e-06
+      },
+      {
+        "answer": "The repository venv runs Python 3.14 and the suite is green there.",
+        "context_tokens": 13,
+        "id": "h4",
+        "input_tokens": 23,
+        "output_tokens": 13,
+        "passed": true,
+        "quality": 1.0,
+        "question": "which python version runs the tests in the repo venv?",
+        "seconds": 8e-06
+      },
+      {
+        "answer": "Tokescore exists to guide development: run the same scenario before and after a change and see whether it bought recall.",
+        "context_tokens": 20,
+        "id": "h5",
+        "input_tokens": 24,
+        "output_tokens": 20,
+        "passed": true,
+        "quality": 1.0,
+        "question": "what is tokescore for?",
+        "seconds": 9e-06
+      },
+      {
+        "answer": "The default gate is 1.0, so a run must deliver a full answer to score anything.",
+        "context_tokens": 17,
+        "id": "h6",
+        "input_tokens": 26,
+        "output_tokens": 17,
+        "passed": true,
+        "quality": 1.0,
+        "question": "what does the default gate demand of a run?",
+        "seconds": 8e-06
+      }
+    ],
+    "tasks_n": 6
+  },
+  "scenario": "tokescore-history"
+}

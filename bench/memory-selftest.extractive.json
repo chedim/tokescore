@@ -1,0 +1,110 @@
+{
+  "baseline": {
+    "context_tokens": 0,
+    "cost_usd": 0.0,
+    "input_tokens": 16,
+    "mean_quality": 0.0,
+    "output_tokens": 0,
+    "passed": false,
+    "quality_gate": 1.0,
+    "scenario": "tokescore-memory-selftest",
+    "score": 0.0,
+    "seconds": 0.0,
+    "system": "no-memory",
+    "tasks": [
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "t1",
+        "input_tokens": 6,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "which database does the project use?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "t2",
+        "input_tokens": 6,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "what python version runs the tests?",
+        "seconds": 0.0
+      },
+      {
+        "answer": "",
+        "context_tokens": 0,
+        "id": "t3",
+        "input_tokens": 4,
+        "output_tokens": 0,
+        "passed": false,
+        "quality": 0.0,
+        "question": "what blocks the upload?",
+        "seconds": 0.0
+      }
+    ],
+    "tasks_n": 3
+  },
+  "delta": {
+    "context_token_delta": 35,
+    "cost_delta_usd": 0.0,
+    "gate_pass": true,
+    "input_token_delta": 35,
+    "output_token_delta": 35,
+    "quality_delta": 1.0,
+    "seconds_delta": 2.6e-05
+  },
+  "memory": {
+    "context_tokens": 35,
+    "cost_usd": 0.0,
+    "input_tokens": 51,
+    "mean_quality": 1.0,
+    "output_tokens": 35,
+    "passed": true,
+    "quality_gate": 1.0,
+    "scenario": "tokescore-memory-selftest",
+    "score": 100.0,
+    "seconds": 2.6e-05,
+    "system": "memory",
+    "tasks": [
+      {
+        "answer": "The project stores its graph in SQLite and reads it as entities.",
+        "context_tokens": 12,
+        "id": "t1",
+        "input_tokens": 18,
+        "output_tokens": 12,
+        "passed": true,
+        "quality": 1.0,
+        "question": "which database does the project use?",
+        "seconds": 1.2e-05
+      },
+      {
+        "answer": "The repository venv runs Python 3.14 and the suite is green.",
+        "context_tokens": 12,
+        "id": "t2",
+        "input_tokens": 18,
+        "output_tokens": 12,
+        "passed": true,
+        "quality": 1.0,
+        "question": "what python version runs the tests?",
+        "seconds": 8e-06
+      },
+      {
+        "answer": "The upload is blocked because no PyPI API token is present.",
+        "context_tokens": 11,
+        "id": "t3",
+        "input_tokens": 15,
+        "output_tokens": 11,
+        "passed": true,
+        "quality": 1.0,
+        "question": "what blocks the upload?",
+        "seconds": 6e-06
+      }
+    ],
+    "tasks_n": 3
+  },
+  "scenario": "tokescore-memory-selftest"
+}
