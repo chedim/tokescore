@@ -31,6 +31,8 @@ def row(rep: dict, arm: str) -> dict:
         "out": a["output_tokens"],
         "ctx": a["context_tokens"],
         "sec": a["seconds"],
+        "tfact": a.get("time_factor", 1.0),
+        "tscore": a.get("time_score", a["score"]),
     }
 
 
@@ -45,8 +47,8 @@ def main(argv=None) -> int:
     if not files:
         print("no bench/*.json yet: run a bench with --json > bench/<name>.json", file=sys.stderr)
         return 2
-    print("| runner | arm | quality | score | gate | in | out | ctx | sec |")
-    print("|---|---|---|---|---|---|---|---|---|")
+    print("| runner | arm | quality | score | gate | in | out | ctx | sec | tfact | tscore |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
     for path in files:
         rep = load(path)
         if "memory" not in rep or "baseline" not in rep:
@@ -56,7 +58,8 @@ def main(argv=None) -> int:
             r = row(rep, arm)
             gate = "PASS" if r["passed"] else "fail"
             print("| {name} | {arm} | {quality:.3f} | {score:.1f} | {gate} | "
-                  "{in} | {out} | {ctx} | {sec:.1f} |".format(name=name, gate=gate, **r))
+                  "{in} | {out} | {ctx} | {sec:.1f} | {tfact:.2f} | {tscore:.1f} |"
+                  .format(name=name, gate=gate, **r))
     return 0
 
 

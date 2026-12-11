@@ -24,14 +24,14 @@ cannot survive a re-run.
 
 <!-- rank.py output -->
 
-| runner | arm | quality | score | gate | in | out | ctx | sec |
-|---|---|---|---|---|---|---|---|---|
-| tokescore-memory-selftest | memory | 1.000 | 100.0 | PASS | 51 | 35 | 35 | 0.0 |
-| tokescore-memory-selftest | baseline | 0.000 | 0.0 | fail | 16 | 0 | 0 | 0.0 |
-| tokescore-history | memory | 1.000 | 100.0 | PASS | 138 | 93 | 93 | 0.0 |
-| tokescore-history | baseline | 0.000 | 0.0 | fail | 45 | 0 | 0 | 0.0 |
-| tokescore-history / qwen2.5:7b-instruct | memory | 0.750 | 0.0 | fail | 347 | 1654 | 93 | 68.0 |
-| tokescore-history / qwen2.5:7b-instruct | baseline | 0.167 | 0.0 | fail | 228 | 1304 | 0 | 50.5 |
+| runner | arm | quality | score | gate | in | out | ctx | sec | tfact | tscore |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tokescore-memory-selftest | memory | 1.000 | 100.0 | PASS | 51 | 35 | 35 | 0.0 | 1.00 | 100.0 |
+| tokescore-memory-selftest | baseline | 0.000 | 0.0 | fail | 16 | 0 | 0 | 0.0 | 1.00 | 0.0 |
+| tokescore-history | memory | 1.000 | 100.0 | PASS | 138 | 93 | 93 | 0.0 | 1.00 | 100.0 |
+| tokescore-history | baseline | 0.000 | 0.0 | fail | 45 | 0 | 0 | 0.0 | 1.00 | 0.0 |
+| tokescore-history / qwen2.5:7b-instruct | memory | 0.750 | 0.0 | fail | 347 | 1654 | 93 | 68.0 | 1.00 | 0.0 |
+| tokescore-history / qwen2.5:7b-instruct | baseline | 0.167 | 0.0 | fail | 228 | 1304 | 0 | 50.5 | 1.00 | 0.0 |
 
 `quality` is the share of the best gold answer's terms the answer contains;
 `score` is `100 * mean_quality` only when the mean clears the gate, else 0; the
@@ -72,15 +72,26 @@ What the numbers are, and where they can be wrong.
 ### The score
 
 ```
-quality   = share of the best gold answer's terms the answer actually contains
-resources = input_tokens, output_tokens, context_tokens, seconds, cost_usd
-score     = 100 * mean_quality if mean_quality >= gate else 0
+quality     = share of the best gold answer's terms the answer actually contains
+resources   = input_tokens, output_tokens, context_tokens, seconds, cost_usd
+score       = 100 * mean_quality if mean_quality >= gate else 0
+time factor = min(1, budget / seconds), only when a budget is set
+time score  = 100 * mean_quality * time_factor, only when the gate passes
 ```
 
 - **The gate** (default `1.0`) is the point: below it the score is 0. A silent
   runner spends nothing and scores nothing.
 - **Resources are reported beside the score, never folded in.** Trading quality
   for tokens is the failure mode being measured, not a discount.
+- **Time is a run's own wall-clock seconds, and it is scored second.** Every task
+  is timed from `perf_counter` around the adapter call, so the harness latency an
+  agent carries (a slow door, a long think) is part of what the run costs. Pass
+  `--seconds-budget` (or set `seconds_budget_s` in the scenario) and each arm also
+  gets a `time factor`, `min(1, budget/seconds)`, and a `time score`, the quality
+  score scaled by it. Two runs of equal quality are then comparable on time. The
+  two things time may never do: it never opens the quality gate (a fast wrong
+  answer is still zero) and it never moves `mean_quality` (quality is truth, time
+  is a tiebreak). No budget means no time term at all, so old runs are unchanged.
 - `gold` is **any-of**: a paraphrase keeping the key terms counts in full.
 - `quality` is a **cheap deterministic proxy, not a judge** -- good enough to rank
   a runner against itself across changes, not a verdict on correctness.
@@ -97,6 +108,11 @@ score     = 100 * mean_quality if mean_quality >= gate else 0
   0.750 / 0.167) and per-task answers move with it. The *direction* is stable --
   the memory arm sits far above the no-memory arm every time -- the digits are
   not. Any published live number carries the run it came from, in the JSON.
+- **Seconds are not portable across machines or harnesses.** A local 7b model on
+  a laptop and the same model behind a busy shared door are not the same run; the
+  time column measures the harness the run actually used, not the model in the
+  abstract. Compare seconds only within one harness, and prefer the budget-scaled
+  `time score` over raw wall-clock when ranking across doors.
 - **The seat is swapped by config, not rewritten.** When a runner's own state
   differs between arms, one adapter cannot play both parts: the same callable
   answers the no-memory run from what it remembers. `--baseline-adapter` names a
