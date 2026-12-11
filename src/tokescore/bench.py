@@ -3,6 +3,11 @@
 One scenario, run twice: with the runner's memory context and without it. Every
 component is reported beside the score and never folded into it, and the score
 is quality behind a gate -- so a cheap run with weak recall scores nothing.
+
+Seconds are first-class but second-class-scored: a run carries its own wall-clock
+time (harness latency is part of what a runner costs), and two runs of equal
+quality are compared on time through an optional per-scenario budget. Time never
+opens or closes the quality gate -- a fast wrong answer is still zero.
 """
 
 from __future__ import annotations
@@ -55,6 +60,7 @@ class TaskResult:
     output_tokens: int
     context_tokens: int
     seconds: float
+    seconds_budget_s: float = 0.0
 
 
 @dataclass
@@ -70,7 +76,10 @@ class BenchResult:
     output_tokens: int
     context_tokens: int
     seconds: float
-    cost_usd: float
+    seconds_budget_s: float = 0.0
+    time_factor: float = 1.0
+    time_score: float = 0.0
+    cost_usd: float = 0.0
     tasks: list = field(default_factory=list)
 
     def as_dict(self) -> dict:
@@ -146,12 +155,18 @@ def int_or_none(value):
 
 def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str = "context",
                  system: str = "default", quality_gate: float = 1.0,
-                 price_in_usd: float = 0.0, price_out_usd: float = 0.0) -> BenchResult:
+                 price_in_usd: float = 0.0, price_out_usd: float = 0.0,
+                 seconds_budget_s: float = 0.0) -> BenchResult:
     """Run every task through one adapter and total the components.
 
     context_key names the field holding what the runner is given this run, which
     is how the same tasks are measured with memory and without it. The score is
     the mean quality only when it clears the gate, else 0.
+
+    seconds_budget_s is an optional wall-clock budget for the whole run: 0
+    means no time term at all (the default, so existing runs are unchanged).
+    When set, each arm also gets a time_factor, min(1, budget/seconds), and a
+    time_score, 100 * mean_quality * time_factor. Quality is never moved by it.
     """
     rows = []
     for task in scenario.get("tasks", []):
@@ -173,6 +188,7 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
             output_tokens=_tokens(usage, "output_tokens", count_tokens(answer)),
             context_tokens=_tokens(usage, "context_tokens", count_tokens(context)),
             seconds=round(seconds, 6),
+            seconds_budget_s=round(float(seconds_budget_s or 0.0), 6),
         ))
     n = len(rows)
     mean_quality = sum(r.quality for r in rows) / n if n else 0.0
@@ -181,6 +197,13 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
     output_tokens = sum(r.output_tokens for r in rows)
     context_tokens = sum(r.context_tokens for r in rows)
     cost = input_tokens / 1e6 * price_in_usd + output_tokens / 1e6 * price_out_usd
+    seconds = sum(r.seconds for r in rows)
+    budget = float(seconds_budget_s or 0.0)
+    if budget > 0 and seconds > 0:
+        time_factor = min(1.0, budget / seconds)
+    else:
+        time_factor = 1.0
+    time_factor = round(time_factor, 6)
     return BenchResult(
         scenario=str(scenario.get("name", "")),
         system=system,
@@ -192,7 +215,10 @@ def run_scenario(scenario, adapter: Callable[[dict, str], str], context_key: str
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         context_tokens=context_tokens,
-        seconds=round(sum(r.seconds for r in rows), 6),
+        seconds=round(seconds, 6),
+        seconds_budget_s=round(budget, 6),
+        time_factor=time_factor,
+        time_score=round(100.0 * mean_quality * time_factor, 6) if passed else 0.0,
         cost_usd=round(cost, 9),
         tasks=rows,
     )
@@ -207,13 +233,16 @@ def compare(memory: BenchResult, baseline: BenchResult) -> dict:
         "context_token_delta": memory.context_tokens - baseline.context_tokens,
         "seconds_delta": round(memory.seconds - baseline.seconds, 6),
         "cost_delta_usd": round(memory.cost_usd - baseline.cost_usd, 9),
+        "time_factor_delta": round(memory.time_factor - baseline.time_factor, 6),
+        "time_score_delta": round(memory.time_score - baseline.time_score, 6),
         "gate_pass": memory.passed,
     }
 
 
 def report(scenario, adapter=extractive_adapter, quality_gate=1.0,
            memory_key="memory", baseline_key="baseline",
-           price_in_usd=0.0, price_out_usd=0.0, baseline_adapter=None) -> dict:
+           price_in_usd=0.0, price_out_usd=0.0, baseline_adapter=None,
+           seconds_budget_s=None) -> dict:
     """Run one scenario with memory and without it, and return both plus deltas.
 
     One scenario, two contexts, one callable -- that is enough whenever the
@@ -224,12 +253,16 @@ def report(scenario, adapter=extractive_adapter, quality_gate=1.0,
     own adapter -- a second seat, or the same one told to forget -- and the
     delta then says whether that memory paid for itself, in quality against
     tokens and seconds.
+    seconds_budget_s defaults to the scenario's own "seconds_budget_s" field
+    when not passed, so a scenario can carry its own time budget in the file.
     """
     baseline_adapter = adapter if baseline_adapter is None else baseline_adapter
+    if seconds_budget_s is None:
+        seconds_budget_s = float(scenario.get("seconds_budget_s", 0.0) or 0.0)
     memory = run_scenario(scenario, adapter, memory_key, "memory", quality_gate,
-                          price_in_usd, price_out_usd)
+                          price_in_usd, price_out_usd, seconds_budget_s)
     baseline = run_scenario(scenario, baseline_adapter, baseline_key, "no-memory",
-                            quality_gate, price_in_usd, price_out_usd)
+                            quality_gate, price_in_usd, price_out_usd, seconds_budget_s)
     return {
         "scenario": memory.scenario,
         "memory": memory.as_dict(),
@@ -256,6 +289,10 @@ def _print_report(rep: dict) -> None:
     print("context tokens %8d %8d %+8d" % (mem["context_tokens"], base["context_tokens"],
                                             delta["context_token_delta"]))
     print("seconds %8.4f %8.4f %+8.4f" % (mem["seconds"], base["seconds"], delta["seconds_delta"]))
+    print("time factor %8.3f %8.3f %+8.3f" % (mem["time_factor"], base["time_factor"],
+                                                 delta["time_factor_delta"]))
+    print("time score %8.3f %8.3f %+8.3f" % (mem["time_score"], base["time_score"],
+                                               delta["time_score_delta"]))
     print("cost usd %8.6f %8.6f %+8.6f" % (mem["cost_usd"], base["cost_usd"],
                                            delta["cost_delta_usd"]))
     print("gate %.2f %8s %8s %8s" % (mem["quality_gate"],
@@ -280,6 +317,12 @@ def main(argv=None) -> int:
                         help="USD per 1M input tokens, for the cost column")
     parser.add_argument("--price-out", type=float, default=0.0,
                         help="USD per 1M output tokens, for the cost column")
+    parser.add_argument("--seconds-budget", type=float, default=None,
+                        help="optional wall-clock budget for the whole run; "
+                        "when set, the report adds a time factor (at most 1) "
+                        "and a time score beside the quality score. Never "
+                        "moves the quality gate. Default: the scenario's own "
+                        "seconds_budget_s field, else 0 (no time term)")
     parser.add_argument("--adapter", default="tokescore.bench:extractive_adapter",
                         help="module:callable plugging in the runner (default: the "
                              "offline extractive stand-in)")
@@ -298,7 +341,8 @@ def main(argv=None) -> int:
     try:
         rep = report(scenario, adapter, args.gate, args.memory_context,
                      args.baseline_context, args.price_in, args.price_out,
-                     args.baseline_adapter and baseline_adapter)
+                     args.baseline_adapter and baseline_adapter,
+                     args.seconds_budget)
     except RuntimeError as exc:
         # An adapter that fails mid-run (a dead door, a refusal, a timeout) must
         # read as one line, not a traceback: the run told the truth and there is
